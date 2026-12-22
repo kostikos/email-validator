@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+### Changed
+- `MxValidator` looks the domain up with `dns_get_record()` instead of `checkdnsrr()`:
+  - A domain with no MX record but with an A or AAAA record now passes (implicit MX, RFC 5321 section 5.1).
+  - A domain whose only MX record is a null MX (RFC 7505) now fails.
+  - A failed DNS lookup no longer fails the address.
+  - A domain that `idn_to_ascii()` cannot convert fails instead of throwing a `TypeError`.
+- `MxValidator` accepts an optional resolver callable, so it can be tested without DNS.
+
 ## 2.1.0 - 2025-06-10
 
 ### Added

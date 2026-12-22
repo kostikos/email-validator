@@ -43,8 +43,9 @@ providers, and a custom banned domain list.
 ### Validate MX 
 
 If `checkMxRecords` is set to `true` in the configuration (see below) the domain name will be validated to ensure it 
-exists and has MX records configured. If the domain does not exist or no MX records exist the odds are the email address
-is not in use.
+can receive email: it must have an MX record pointing at a mail server or, when it has no MX record at all, an A or AAAA
+record (RFC 5321, section 5.1). A domain that publishes a "null MX" (RFC 7505), stating that it accepts no email, fails.
+If the DNS lookup itself fails (for example the resolver times out), the address is not rejected for it.
 
 ### Restrict Disposable Email Addresses
 

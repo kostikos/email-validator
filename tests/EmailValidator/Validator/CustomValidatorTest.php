@@ -26,7 +26,9 @@ class CustomValidatorTest extends TestCase
 
     public function testCustomValidatorWithEmailValidator(): void
     {
-        $emailValidator = new EmailValidator();
+        // example.com publishes a null MX (RFC 7505), so the MX check is
+        // turned off to test the custom validator alone.
+        $emailValidator = new EmailValidator(['checkMxRecords' => false]);
         $emailValidator->registerValidator(new ExampleDotComValidator(new Policy()));
 
         self::assertTrue($emailValidator->validate('user@example.com'));
