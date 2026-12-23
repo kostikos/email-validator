@@ -34,8 +34,9 @@ class MxValidatorTest extends TestCase
      *     records of each type; a type that is left out has none
      * @param bool $expected Whether the address is valid
      * @param array<int, string> $asked The record types looked up, in order
+     * @param bool $lookupFailed Whether a lookup is reported as failed
      */
-    public function testValidateRecords(array $records, bool $expected, array $asked): void
+    public function testValidateRecords(array $records, bool $expected, array $asked, bool $lookupFailed = false): void
     {
         $questions = [];
         $resolver = static function (string $host, int $type) use ($records, &$questions) {
@@ -48,10 +49,11 @@ class MxValidatorTest extends TestCase
 
         self::assertSame($expected, $validator->validate(new EmailAddress('user@school.example')));
         self::assertSame($asked, $questions);
+        self::assertSame($lookupFailed, $validator->lookupFailed());
     }
 
     /**
-     * @return array<string, array{array<int, mixed>, bool, array<int, string>}>
+     * @return array<string, array{0: array<int, mixed>, 1: bool, 2: array<int, string>, 3?: bool}>
      */
     public function recordsProvider(): array
     {
@@ -93,15 +95,37 @@ class MxValidatorTest extends TestCase
             ],
             'MX lookup failed' => [
                 [DNS_MX => false],
-                true,
+                false,
                 ['MX'],
+                true,
             ],
             'A lookup failed' => [
                 [DNS_A => false],
-                true,
+                false,
                 ['MX', 'A'],
+                true,
+            ],
+            'AAAA lookup failed' => [
+                [DNS_AAAA => false],
+                false,
+                ['MX', 'A', 'AAAA'],
+                true,
             ],
         ];
+    }
+
+    public function testLookupFailedIsResetByTheNextValidation(): void
+    {
+        $answers = [false, [['target' => 'mx.school.example']]];
+        $resolver = static function () use (&$answers) {
+            return array_shift($answers);
+        };
+        $validator = new MxValidator(new Policy(['checkMxRecords' => true]), $resolver);
+
+        self::assertFalse($validator->validate(new EmailAddress('user@school.example')));
+        self::assertTrue($validator->lookupFailed());
+        self::assertTrue($validator->validate(new EmailAddress('user@school.example')));
+        self::assertFalse($validator->lookupFailed());
     }
 
     public function testValidateNameThatCannotExist(): void
@@ -112,6 +136,8 @@ class MxValidatorTest extends TestCase
         $validator = new MxValidator(new Policy(['checkMxRecords' => true]), $resolver);
 
         self::assertFalse($validator->validate(new EmailAddress('user@xn--a.com')));
+        self::assertFalse($validator->lookupFailed());
         self::assertFalse($validator->validate(new EmailAddress('user@ab--cd.com')));
+        self::assertFalse($validator->lookupFailed());
     }
 }

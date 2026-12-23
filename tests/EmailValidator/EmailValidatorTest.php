@@ -102,6 +102,7 @@ class EmailValidatorTest extends TestCase
             [EmailValidator::FAIL_BANNED_DOMAIN, 'Domain is banned'],
             [EmailValidator::FAIL_DISPOSABLE_DOMAIN, 'Domain is used by disposable email providers'],
             [EmailValidator::FAIL_FREE_PROVIDER, 'Domain is used by free email providers'],
+            [EmailValidator::FAIL_MX_LOOKUP, 'Domain could not be looked up'],
             [EmailValidator::NO_ERROR, ''],
         ];
     }
@@ -125,5 +126,49 @@ class EmailValidatorTest extends TestCase
     public function testGetErrorCode(): void
     {
         self::assertEquals(EmailValidator::NO_ERROR, (new EmailValidator())->getErrorCode());
+    }
+
+    /**
+     * @return array<string, array{array<string, mixed>, bool, int}>
+     */
+    public function lookupFailedDataProvider(): array
+    {
+        return [
+            'every other check passes' => [[], false, EmailValidator::FAIL_MX_LOOKUP],
+            'banned domain' => [['checkBannedListedEmail' => true, 'bannedList' => ['school.example']], false, EmailValidator::FAIL_BANNED_DOMAIN],
+            'disposable domain' => [['checkDisposableEmail' => true, 'disposableList' => ['school.example'], 'LocalDisposableOnly' => true], false, EmailValidator::FAIL_DISPOSABLE_DOMAIN],
+            'free provider' => [['checkFreeEmail' => true, 'freeList' => ['school.example'], 'LocalFreeOnly' => true], false, EmailValidator::FAIL_FREE_PROVIDER],
+            'custom validator' => [[], true, EmailValidator::FAIL_CUSTOM],
+        ];
+    }
+
+    /**
+     * A failed lookup does not stop the other checks, and is reported only
+     * when none of them fails.
+     *
+     * @dataProvider lookupFailedDataProvider
+     * @param array<string, mixed> $config
+     * @param bool $customFails
+     * @param int $errCode
+     * @throws ReflectionException
+     */
+    public function testValidateWhenLookupFailed(array $config, bool $customFails, int $errCode): void
+    {
+        $config += ['checkMxRecords' => true];
+        $emailValidator = new EmailValidator($config);
+
+        $resolver = static function () {
+            return false;
+        };
+        $mValidator = new \ReflectionProperty($emailValidator, 'mxValidator');
+        $mValidator->setAccessible(true);
+        $mValidator->setValue($emailValidator, new MxValidator(new Policy($config), $resolver));
+
+        $custom = $this->createMock(\EmailValidator\Validator\AValidator::class);
+        $custom->method('validate')->willReturn(!$customFails);
+        $emailValidator->registerValidator($custom);
+
+        self::assertFalse($emailValidator->validate('user@school.example'));
+        self::assertSame($errCode, $emailValidator->getErrorCode());
     }
 }

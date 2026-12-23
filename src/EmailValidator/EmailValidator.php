@@ -32,6 +32,13 @@ class EmailValidator
     public const FAIL_RFC5322 = 7;
 
     /**
+     * The DNS lookup of the domain failed, and every other check passed
+     *
+     * @since 2.2.0
+     */
+    public const FAIL_MX_LOOKUP = 8;
+
+    /**
      * @var BasicValidator
      */
     private BasicValidator $basicValidator;
@@ -126,7 +133,7 @@ class EmailValidator
             $this->reason = self::FAIL_BASIC;
         } elseif (!$this->rfc5322Validator->validate($this->emailAddress)) {
             $this->reason = self::FAIL_RFC5322;
-        } elseif (!$this->mxValidator->validate($this->emailAddress)) {
+        } elseif (!$this->mxValidator->validate($this->emailAddress) && !$this->mxValidator->lookupFailed()) {
             $this->reason = self::FAIL_MX_RECORD;
         } elseif (!$this->bannedListValidator->validate($this->emailAddress)) {
             $this->reason = self::FAIL_BANNED_DOMAIN;
@@ -141,6 +148,12 @@ class EmailValidator
                     break;
                 }
             }
+        }
+
+        // A failed lookup says nothing about the domain, so the other checks
+        // still run, and it is reported only when none of them failed.
+        if ($this->reason === self::NO_ERROR && $this->mxValidator->lookupFailed()) {
+            $this->reason = self::FAIL_MX_LOOKUP;
         }
 
         return $this->reason === self::NO_ERROR;
@@ -187,6 +200,9 @@ class EmailValidator
                 break;
             case self::FAIL_CUSTOM:
                 $msg = 'Failed custom validation';
+                break;
+            case self::FAIL_MX_LOOKUP:
+                $msg = 'Domain could not be looked up';
                 break;
             case self::NO_ERROR:
             default:

@@ -45,7 +45,10 @@ providers, and a custom banned domain list.
 If `checkMxRecords` is set to `true` in the configuration (see below) the domain name will be validated to ensure it 
 can receive email: it must have an MX record pointing at a mail server or, when it has no MX record at all, an A or AAAA
 record (RFC 5321, section 5.1). A domain that publishes a "null MX" (RFC 7505), stating that it accepts no email, fails.
-If the DNS lookup itself fails (for example the resolver times out), the address is not rejected for it.
+If the DNS lookup itself fails (for example the resolver times out), nothing is known about the domain: the remaining
+checks still run, and if none of them fails, the address is rejected with the error code `EmailValidator::FAIL_MX_LOOKUP`
+("Domain could not be looked up") instead of `EmailValidator::FAIL_MX_RECORD`. An application that would rather not
+turn people away during a DNS outage can accept the address on that code and log it.
 
 ### Restrict Disposable Email Addresses
 

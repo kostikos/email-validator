@@ -17,7 +17,9 @@ use EmailValidator\Policy;
  * fails, even when it has an address.
  *
  * A lookup that fails (the resolver timed out or returned an error) says
- * nothing about the domain, so it does not fail the address.
+ * nothing about the domain. The address fails then too, but lookupFailed()
+ * returns true, so the caller can tell it apart from a domain that cannot
+ * receive email.
  *
  * The validation is only performed if enabled in the policy.
  */
@@ -35,6 +37,13 @@ class MxValidator extends AValidator
     private $resolver;
 
     /**
+     * Whether the last validation failed because a DNS lookup failed
+     *
+     * @var bool
+     */
+    private bool $lookupFailed = false;
+
+    /**
      * @param Policy $policy The validation policy to use
      * @param callable|null $resolver Replaces dns_get_record(), for tests. It
      *     takes a host name and a DNS_* constant and returns a list of records
@@ -50,11 +59,13 @@ class MxValidator extends AValidator
      * Validates that the domain of an email address can receive email
      *
      * @param EmailAddress $email The email address to validate
-     * @return bool True if the domain can receive email, its lookup failed, or
-     *     validation is disabled; false otherwise
+     * @return bool True if the domain can receive email or validation is
+     *     disabled; false otherwise, including when a lookup failed
      */
     public function validate(EmailAddress $email): bool
     {
+        $this->lookupFailed = false;
+
         if (!$this->policy->validateMxRecord()) {
             return true;
         }
@@ -69,7 +80,7 @@ class MxValidator extends AValidator
 
         $mxRecords = ($this->resolver)($host, DNS_MX);
         if ($mxRecords === false) {
-            return true;
+            return $this->failLookup();
         }
         if ($mxRecords !== []) {
             foreach ($mxRecords as $record) {
@@ -87,10 +98,39 @@ class MxValidator extends AValidator
         // itself (RFC 5321, section 5.1).
         foreach ([DNS_A, DNS_AAAA] as $type) {
             $addresses = ($this->resolver)($host, $type);
-            if ($addresses === false || $addresses !== []) {
+            if ($addresses === false) {
+                return $this->failLookup();
+            }
+            if ($addresses !== []) {
                 return true;
             }
         }
+
+        return false;
+    }
+
+    /**
+     * Tells whether the last validation failed because a DNS lookup failed
+     *
+     * When true, the domain may well receive email: the resolver did not
+     * answer, so nothing is known about it.
+     *
+     * @return bool
+     * @since 2.2.0
+     */
+    public function lookupFailed(): bool
+    {
+        return $this->lookupFailed;
+    }
+
+    /**
+     * Records a failed lookup and fails the address
+     *
+     * @return bool Always false
+     */
+    private function failLookup(): bool
+    {
+        $this->lookupFailed = true;
 
         return false;
     }
