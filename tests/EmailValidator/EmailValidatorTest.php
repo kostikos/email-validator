@@ -189,6 +189,38 @@ class EmailValidatorTest extends TestCase
         self::assertSame(EmailValidator::NO_ERROR, $emailValidator->getErrorCode());
     }
 
+    /**
+     * @return array<string, array{bool, int}>
+     */
+    public function implicitMxDataProvider(): array
+    {
+        return [
+            'off by default' => [false, EmailValidator::FAIL_MX_RECORD],
+            'on' => [true, EmailValidator::NO_ERROR],
+        ];
+    }
+
+    /**
+     * @dataProvider implicitMxDataProvider
+     * @param bool $implicitMx
+     * @param int $errCode
+     * @throws ReflectionException
+     */
+    public function testImplicitMx(bool $implicitMx, int $errCode): void
+    {
+        $config = ['checkMxRecords' => true, 'allowImplicitMx' => $implicitMx];
+        $emailValidator = new EmailValidator($config);
+        $resolver = static function (string $host, int $type): array {
+            return $type === DNS_A ? [['ip' => '192.0.2.1']] : [];
+        };
+        $mValidator = new \ReflectionProperty($emailValidator, 'mxValidator');
+        $mValidator->setAccessible(true);
+        $mValidator->setValue($emailValidator, new MxValidator(new Policy($config), $resolver));
+
+        self::assertSame($errCode === EmailValidator::NO_ERROR, $emailValidator->validate('user@school.example'));
+        self::assertSame($errCode, $emailValidator->getErrorCode());
+    }
+
     public function testCanBeSerialized(): void
     {
         $emailValidator = unserialize(serialize(new EmailValidator(['checkMxRecords' => false])));

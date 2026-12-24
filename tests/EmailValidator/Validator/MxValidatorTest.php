@@ -173,6 +173,33 @@ class MxValidatorTest extends TestCase
                 ['MX'],
                 true,
             ],
+            'MX target with a trailing dot' => [
+                [DNS_MX => [['target' => 'mx.school.example.']]],
+                false,
+                true,
+                ['MX'],
+            ],
+            'real MX record next to a broken one' => [
+                [DNS_MX => [['target' => 'mx.school.example'], 'mx2.school.example']],
+                false,
+                false,
+                ['MX'],
+                true,
+            ],
+            'A and AAAA lookups both failed' => [
+                [DNS_A => false, DNS_AAAA => false],
+                true,
+                false,
+                ['MX', 'A', 'AAAA'],
+                true,
+            ],
+            'A lookup answers a list with false in it' => [
+                [DNS_A => [false]],
+                true,
+                false,
+                ['MX', 'A', 'AAAA'],
+                true,
+            ],
             'A lookup answers true' => [
                 [DNS_A => true],
                 true,

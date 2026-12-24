@@ -17,7 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - A domain whose only MX record is a null MX (RFC 7505) now fails.
   - A failed DNS lookup no longer stops the remaining checks. When none of them fails, it is reported with the new `FAIL_MX_LOOKUP` code; `FAIL_MX_RECORD` still means the domain does not accept email.
   - A domain that `idn_to_ascii()` cannot convert fails instead of throwing a `TypeError`.
-  - A resolver answer that is not a list of records is treated as a failed lookup.
+  - A resolver answer that is not a list of records (an array of arrays), or an MX record without a target, is treated as a failed lookup.
 - `MxValidator` accepts an optional resolver callable, so it can be tested without DNS. An `EmailValidator` can still be serialized.
 
 ## 2.1.0 - 2025-06-10

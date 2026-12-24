@@ -122,7 +122,7 @@ A boolean value that enables/disables disposable email address validation. Disab
 
 A boolean value that enables/disables free email address provider validation. Disabled by default.
 
-#### localDisposableOnly
+#### LocalDisposableOnly
 
 A boolean value that when set to `true` will not retrieve third party disposable email provider lists. Use this if you 
 cache the list of providers locally which is useful when performance matters. Disabled by default.

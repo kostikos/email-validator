@@ -19,10 +19,11 @@ use EmailValidator\Policy;
  * It is off by default, because a mistyped domain parked on a web server
  * (gmial.com, hotmial.com) has an A record but no MX record.
  *
- * A lookup that fails (the resolver timed out or returned an error) says
- * nothing about the domain. The address fails then too, but lookupFailed()
- * returns true, so the caller can tell it apart from a domain that cannot
- * receive email.
+ * A lookup that fails (the resolver timed out, returned an error, or gave an
+ * answer that is not a list of records) says nothing about the domain. The
+ * address fails then too, unless another lookup finds a record, and
+ * lookupFailed() returns true, so the caller can tell it apart from a domain
+ * that cannot receive email.
  *
  * The validation is only performed if enabled in the policy.
  */
@@ -84,12 +85,12 @@ class MxValidator extends AValidator
         $host = rtrim($ascii, '.') . '.';
 
         $mxRecords = ($this->resolver)($host, DNS_MX);
-        if (!is_array($mxRecords)) {
+        if (!self::isRecordList($mxRecords)) {
             return $this->failLookup();
         }
         if ($mxRecords !== []) {
             foreach ($mxRecords as $record) {
-                if (!is_array($record) || !is_string($record['target'] ?? null)) {
+                if (!is_string($record['target'] ?? null)) {
                     // Not an MX record as dns_get_record() returns it.
                     return $this->failLookup();
                 }
@@ -115,7 +116,7 @@ class MxValidator extends AValidator
         $failed = false;
         foreach ([DNS_A, DNS_AAAA] as $type) {
             $addresses = ($this->resolver)($host, $type);
-            if (!is_array($addresses)) {
+            if (!self::isRecordList($addresses)) {
                 $failed = true;
             } elseif ($addresses !== []) {
                 return true;
@@ -137,6 +138,26 @@ class MxValidator extends AValidator
     public function lookupFailed(): bool
     {
         return $this->lookupFailed;
+    }
+
+    /**
+     * Tells whether a resolver answer is a list of records
+     *
+     * @param mixed $answer What the resolver returned
+     * @return bool True for an array whose elements are all arrays
+     */
+    private static function isRecordList($answer): bool
+    {
+        if (!is_array($answer)) {
+            return false;
+        }
+        foreach ($answer as $record) {
+            if (!is_array($record)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**
