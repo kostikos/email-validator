@@ -9,7 +9,7 @@
 The PHP Email Validator will validate an email address for all or some of the following conditions:
 
 - is in a valid format (supports both RFC 5321 and RFC 5322)
-- has a mail server: an MX record or, failing that, an A or AAAA record (optional)
+- has an MX record pointing at a mail server (optional)
 - is not a disposable email address (optional)
 - is not a free email account (optional)
 - is not a banned email domain (optional)
@@ -43,20 +43,23 @@ providers, and a custom banned domain list.
 ### Validate MX 
 
 If `checkMxRecords` is set to `true` in the configuration (see below) the domain name will be validated to ensure it 
-can receive email: it must have an MX record pointing at a mail server or, when it has no MX record at all, an A or AAAA
-record (RFC 5321, section 5.1). A domain that publishes a "null MX" (RFC 7505), stating that it accepts no email, fails.
+can receive email: it must have an MX record pointing at a mail server. A domain that publishes a "null MX"
+(RFC 7505), stating that it accepts no email, fails.
+
+RFC 5321 (section 5.1) also lets mail be delivered to a domain without MX records through its A or AAAA record. Set
+`allowImplicitMx` to `true` to accept such domains. It is off by default because it lets mistyped domains through: a
+domain like `gmial.com` or `hotmial.com` is often parked on a web server, with an A record but no MX record.
+
 If the DNS lookup itself fails (for example the resolver times out), nothing is known about the domain: the remaining
 checks still run, and if none of them fails, the address is rejected with the error code `EmailValidator::FAIL_MX_LOOKUP`
 ("Domain could not be looked up") instead of `EmailValidator::FAIL_MX_RECORD`. An application that would rather not
-turn people away during a DNS outage can accept the address on that code and log it.
+turn people away during a DNS outage can accept the address on that code and log it. Code that maps the error codes
+(for example a `match` without a `default` arm) has to handle the new code.
 
 If you do, keep your own copy of the disposable and free provider lists (`disposableList` and `freeList`, with
 `LocalDisposableOnly` and `LocalFreeOnly` set to `true`). When DNS is down, the remote lists cannot be downloaded
 either: the failed download is ignored and only the local lists are checked, so a disposable address can come back
 as `FAIL_MX_LOOKUP`. Each download also waits for its own DNS timeout, which makes the validation slow.
-
-Note that a mistyped domain parked on a web server (for example `yaho.com` or `hotmial.com`) has an A record and passes
-the MX check. Use a banned list or a typo check if you need to catch those.
 
 ### Restrict Disposable Email Addresses
 
@@ -101,6 +104,11 @@ To configure the Email Validator you can pass an array with the follow parameter
 #### checkMxRecords
 
 A boolean value that enables/disables MX record validation. Enabled by default.
+
+#### allowImplicitMx
+
+A boolean value that, when set to `true`, accepts a domain without MX records that has an A or AAAA record
+(RFC 5321, section 5.1). Disabled by default.
 
 #### checkBannedListedEmail
 
@@ -223,7 +231,7 @@ Domain does not accept email
 Domain does not accept email
 Domain is used by free email providers
 Domain is used by disposable email providers
-Domain is used by disposable email providers
+Domain does not accept email
 Domain does not accept email
 Domain is used by free email providers (Sanitized address: test@gmail.com)
 ```

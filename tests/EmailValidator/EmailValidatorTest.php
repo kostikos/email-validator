@@ -172,6 +172,23 @@ class EmailValidatorTest extends TestCase
         self::assertSame($errCode, $emailValidator->getErrorCode());
     }
 
+    public function testFailedLookupThenSuccessOnTheSameValidator(): void
+    {
+        $emailValidator = new EmailValidator(['checkMxRecords' => true]);
+        $answers = [false, [['target' => 'mx.school.example']]];
+        $resolver = static function () use (&$answers) {
+            return array_shift($answers);
+        };
+        $mValidator = new \ReflectionProperty($emailValidator, 'mxValidator');
+        $mValidator->setAccessible(true);
+        $mValidator->setValue($emailValidator, new MxValidator(new Policy(['checkMxRecords' => true]), $resolver));
+
+        self::assertFalse($emailValidator->validate('user@school.example'));
+        self::assertSame(EmailValidator::FAIL_MX_LOOKUP, $emailValidator->getErrorCode());
+        self::assertTrue($emailValidator->validate('user@school.example'));
+        self::assertSame(EmailValidator::NO_ERROR, $emailValidator->getErrorCode());
+    }
+
     public function testCanBeSerialized(): void
     {
         $emailValidator = unserialize(serialize(new EmailValidator(['checkMxRecords' => false])));

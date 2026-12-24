@@ -12,6 +12,7 @@ class PolicyTest extends TestCase
         $policy = new Policy();
 
         self::assertTrue($policy->validateMxRecord());
+        self::assertFalse($policy->allowImplicitMx());
         self::assertFalse($policy->checkBannedListedEmail());
         self::assertFalse($policy->checkDisposableEmail());
         self::assertFalse($policy->checkFreeEmail());
@@ -46,5 +47,16 @@ class PolicyTest extends TestCase
     {
         $policy = new Policy(['checkMxRecords' => $config]);
         self::assertEquals($setting, $policy->validateMxRecord());
+    }
+
+    /**
+     * @dataProvider booleanConfigDataProvider
+     * @param $config
+     * @param bool $setting
+     */
+    public function testAllowImplicitMxSetting($config, bool $setting): void
+    {
+        $policy = new Policy(['allowImplicitMx' => $config]);
+        self::assertEquals($setting, $policy->allowImplicitMx());
     }
 }

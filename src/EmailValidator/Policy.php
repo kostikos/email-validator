@@ -51,6 +51,11 @@ class Policy
      */
     private bool $localFreeOnly;
 
+    /**
+     * @var bool
+     */
+    private bool $allowImplicitMx;
+
     public function __construct(array $config = [])
     {
         $this->checkMxRecords = (bool) ($config['checkMxRecords'] ?? true);
@@ -59,10 +64,22 @@ class Policy
         $this->checkFreeEmail = (bool) ($config['checkFreeEmail'] ?? false);
         $this->localDisposableOnly = (bool) ($config['LocalDisposableOnly'] ?? false);
         $this->localFreeOnly = (bool) ($config['LocalFreeOnly'] ?? false);
+        $this->allowImplicitMx = (bool) ($config['allowImplicitMx'] ?? false);
 
         $this->bannedList = $config['bannedList'] ?? [];
         $this->disposableList = $config['disposableList'] ?? [];
         $this->freeList = $config['freeList'] ?? [];
+    }
+
+    /**
+     * Accept a domain without MX records that has an A or AAAA record?
+     *
+     * @return bool
+     * @since 2.2.0
+     */
+    public function allowImplicitMx(): bool
+    {
+        return $this->allowImplicitMx;
     }
 
     /**

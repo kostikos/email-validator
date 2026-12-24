@@ -10,11 +10,14 @@ use EmailValidator\Policy;
 /**
  * Validates that the domain of an email address can receive email
  *
- * The domain passes when it has at least one MX record pointing at a host, or,
- * when it has no MX record at all, an A or AAAA record (the "implicit MX" of
- * RFC 5321, section 5.1). A domain whose only MX record is a "null MX"
- * (RFC 7505: preference 0, target ".") declares that it accepts no email and
- * fails, even when it has an address.
+ * The domain passes when it has at least one MX record pointing at a host. A
+ * domain whose only MX records are "null MX" records (RFC 7505: target ".")
+ * declares that it accepts no email and fails.
+ *
+ * A domain with no MX record at all fails, unless the policy allows the
+ * "implicit MX" of RFC 5321, section 5.1: then an A or AAAA record is enough.
+ * It is off by default, because a mistyped domain parked on a web server
+ * (gmial.com, hotmial.com) has an A record but no MX record.
  *
  * A lookup that fails (the resolver timed out or returned an error) says
  * nothing about the domain. The address fails then too, but lookupFailed()
@@ -46,8 +49,9 @@ class MxValidator extends AValidator
     /**
      * @param Policy $policy The validation policy to use
      * @param callable|null $resolver Replaces dns_get_record(), for tests. It
-     *     takes a host name and a DNS_* constant and returns a list of records
-     *     or false when the lookup failed.
+     *     takes a host name and a DNS_* constant and returns a list of records,
+     *     an empty list when there are none, or false when the lookup failed.
+     *     Any other answer is treated as a failed lookup.
      */
     public function __construct(Policy $policy, ?callable $resolver = null)
     {
@@ -80,12 +84,18 @@ class MxValidator extends AValidator
         $host = rtrim($ascii, '.') . '.';
 
         $mxRecords = ($this->resolver)($host, DNS_MX);
-        if ($mxRecords === false) {
+        if (!is_array($mxRecords)) {
             return $this->failLookup();
         }
         if ($mxRecords !== []) {
             foreach ($mxRecords as $record) {
-                if (rtrim((string) ($record['target'] ?? ''), '.') !== '') {
+                if (!is_array($record) || !is_string($record['target'] ?? null)) {
+                    // Not an MX record as dns_get_record() returns it.
+                    return $this->failLookup();
+                }
+            }
+            foreach ($mxRecords as $record) {
+                if (rtrim($record['target'], '.') !== '') {
                     return true;
                 }
             }
@@ -95,19 +105,24 @@ class MxValidator extends AValidator
             return false;
         }
 
+        if (!$this->policy->allowImplicitMx()) {
+            return false;
+        }
+
         // No MX record: email is delivered to the address of the domain
-        // itself (RFC 5321, section 5.1).
+        // itself (RFC 5321, section 5.1). Both types are asked even when the
+        // first lookup fails, so a domain with only an AAAA record can pass.
+        $failed = false;
         foreach ([DNS_A, DNS_AAAA] as $type) {
             $addresses = ($this->resolver)($host, $type);
-            if ($addresses === false) {
-                return $this->failLookup();
-            }
-            if ($addresses !== []) {
+            if (!is_array($addresses)) {
+                $failed = true;
+            } elseif ($addresses !== []) {
                 return true;
             }
         }
 
-        return false;
+        return $failed ? $this->failLookup() : false;
     }
 
     /**
