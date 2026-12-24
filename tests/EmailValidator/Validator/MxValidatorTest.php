@@ -114,6 +114,13 @@ class MxValidatorTest extends TestCase
         ];
     }
 
+    public function testDefaultResolverCanBeSerialized(): void
+    {
+        $validator = unserialize(serialize(new MxValidator(new Policy(['checkMxRecords' => true]))));
+
+        self::assertTrue($validator->validate(new EmailAddress('stymiee@gmail.com')));
+    }
+
     public function testLookupFailedIsResetByTheNextValidation(): void
     {
         $answers = [false, [['target' => 'mx.school.example']]];

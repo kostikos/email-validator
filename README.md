@@ -9,7 +9,7 @@
 The PHP Email Validator will validate an email address for all or some of the following conditions:
 
 - is in a valid format (supports both RFC 5321 and RFC 5322)
-- has configured MX records (optional)
+- has a mail server: an MX record or, failing that, an A or AAAA record (optional)
 - is not a disposable email address (optional)
 - is not a free email account (optional)
 - is not a banned email domain (optional)
@@ -49,6 +49,14 @@ If the DNS lookup itself fails (for example the resolver times out), nothing is 
 checks still run, and if none of them fails, the address is rejected with the error code `EmailValidator::FAIL_MX_LOOKUP`
 ("Domain could not be looked up") instead of `EmailValidator::FAIL_MX_RECORD`. An application that would rather not
 turn people away during a DNS outage can accept the address on that code and log it.
+
+If you do, keep your own copy of the disposable and free provider lists (`disposableList` and `freeList`, with
+`LocalDisposableOnly` and `LocalFreeOnly` set to `true`). When DNS is down, the remote lists cannot be downloaded
+either: the failed download is ignored and only the local lists are checked, so a disposable address can come back
+as `FAIL_MX_LOOKUP`. Each download also waits for its own DNS timeout, which makes the validation slow.
+
+Note that a mistyped domain parked on a web server (for example `yaho.com` or `hotmial.com`) has an A record and passes
+the MX check. Use a banned list or a typo check if you need to catch those.
 
 ### Restrict Disposable Email Addresses
 
@@ -212,11 +220,11 @@ Domain is used by free email providers
 Domain is used by free email providers
 Domain is banned
 Domain does not accept email
-Domain is used by disposable email providers
+Domain does not accept email
 Domain is used by free email providers
 Domain is used by disposable email providers
-Domain does not accept email
 Domain is used by disposable email providers
+Domain does not accept email
 Domain is used by free email providers (Sanitized address: test@gmail.com)
 ```
 ## Custom Validators
@@ -237,8 +245,9 @@ class MyCustomValidator extends AValidator
     }
 }
 
-// Register your custom validator
-$emailValidator = new EmailValidator();
+// Register your custom validator. The MX check is turned off because
+// example.com publishes a null MX and would fail it first.
+$emailValidator = new EmailValidator(['checkMxRecords' => false]);
 $emailValidator->registerValidator(new MyCustomValidator(new Policy()));
 
 // Use it like any other validator
@@ -280,7 +289,7 @@ namespace EmailValidator;
 require('../vendor/autoload.php');
 
 $config = [
-    'checkMxRecords' => true,
+    'checkMxRecords' => false, // example.com publishes a null MX and would fail the MX check
     'useRfc5322' => true  // Enable RFC 5322 validation
 ];
 $emailValidator = new EmailValidator($config);

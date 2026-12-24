@@ -52,7 +52,8 @@ class MxValidator extends AValidator
     public function __construct(Policy $policy, ?callable $resolver = null)
     {
         parent::__construct($policy);
-        $this->resolver = $resolver ?? \Closure::fromCallable([self::class, 'getRecords']);
+        // An array, not a closure, so that the validator can be serialized.
+        $this->resolver = $resolver ?? [self::class, 'getRecords'];
     }
 
     /**

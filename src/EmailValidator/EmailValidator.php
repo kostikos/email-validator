@@ -32,7 +32,10 @@ class EmailValidator
     public const FAIL_RFC5322 = 7;
 
     /**
-     * The DNS lookup of the domain failed, and every other check passed
+     * The DNS lookup of the domain failed, and no other check failed
+     *
+     * The disposable and free checks may then have used the local lists only,
+     * because the remote lists cannot be downloaded without DNS either.
      *
      * @since 2.2.0
      */

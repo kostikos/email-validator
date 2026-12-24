@@ -171,4 +171,12 @@ class EmailValidatorTest extends TestCase
         self::assertFalse($emailValidator->validate('user@school.example'));
         self::assertSame($errCode, $emailValidator->getErrorCode());
     }
+
+    public function testCanBeSerialized(): void
+    {
+        $emailValidator = unserialize(serialize(new EmailValidator(['checkMxRecords' => false])));
+
+        self::assertInstanceOf(EmailValidator::class, $emailValidator);
+        self::assertTrue($emailValidator->validate('user@example.com'));
+    }
 }

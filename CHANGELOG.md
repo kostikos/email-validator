@@ -8,16 +8,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## Unreleased
 
 ### Added
-- `EmailValidator::FAIL_MX_LOOKUP` error code ("Domain could not be looked up"), set when the DNS lookup of the domain failed and every other check passed.
+- `EmailValidator::FAIL_MX_LOOKUP` error code ("Domain could not be looked up"), set when the DNS lookup of the domain failed and no other check failed. See the README before accepting addresses on it: the remote disposable and free lists cannot be downloaded during a DNS outage either.
 - `MxValidator::lookupFailed()` tells whether the last validation failed because a DNS lookup failed.
 
 ### Changed
 - `MxValidator` looks the domain up with `dns_get_record()` instead of `checkdnsrr()`:
-  - A domain with no MX record but with an A or AAAA record now passes (implicit MX, RFC 5321 section 5.1).
+  - A domain with no MX record but with an A or AAAA record now passes (implicit MX, RFC 5321 section 5.1). This includes mistyped domains parked on a web server, such as `yaho.com`, `hotmial.com` and `outlok.com`, which failed before. If you rely on the MX check to catch typos at sign-up, add another check for them.
   - A domain whose only MX record is a null MX (RFC 7505) now fails.
-  - A failed DNS lookup no longer stops the remaining checks, and is reported with `FAIL_MX_LOOKUP` instead of `FAIL_MX_RECORD`.
+  - A failed DNS lookup no longer stops the remaining checks. When none of them fails, it is reported with the new `FAIL_MX_LOOKUP` code; `FAIL_MX_RECORD` still means the domain does not accept email.
   - A domain that `idn_to_ascii()` cannot convert fails instead of throwing a `TypeError`.
-- `MxValidator` accepts an optional resolver callable, so it can be tested without DNS.
+- `MxValidator` accepts an optional resolver callable, so it can be tested without DNS. An `EmailValidator` can still be serialized.
 
 ## 2.1.0 - 2025-06-10
 
